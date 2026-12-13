@@ -225,3 +225,58 @@ def build_bilstm_model(vocab_size: int, max_len: int = MAX_SEQ_LEN, lr: float = 
     return model
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Explainability helpers
+# ──────────────────────────────────────────────────────────────────────────────
+
+def lr_feature_contributions(pipe: Pipeline, raw_text: str) -> Dict[str, float]:
+    """Exact per-feature log-odds contribution = tf-idf value * coefficient.
+    Positive values push toward smishing (class 1); negative push toward ham (class 0).
+    """
+    cleaned = anonymize_text(raw_text)
+    vec = pipe.named_steps["tfidf"]
+    clf = pipe.named_steps["clf"]
+    X = vec.transform([cleaned])
+    names = vec.get_feature_names_out()
+    row = X.tocoo()
+    contrib = {str(names[j]): float(v * clf.coef_[0][j]) for j, v in zip(row.col, row.data)}
+    return dict(sorted(contrib.items(), key=lambda kv: -abs(kv[1])))
+
+
+def lr_word_weights(pipe: Pipeline, raw_text: str) -> List[Tuple[str, float]]:
+    """Return [(token, unigram_log_odds_contrib), ...] for each word in the anonymized text."""
+    cleaned = anonymize_text(raw_text)
+    contrib = lr_feature_contributions(pipe, raw_text)
+    tokens = TOKEN_RE.findall(cleaned)
+    return [(tok, contrib.get(tok.lower(), 0.0)) for tok in tokens]
+
+
+def occlusion_explanation(
+    score_fn,
+    raw_text: str,
+) -> Tuple[float, List[Tuple[str, float]]]:
+    """Batched leave-one-word-out occlusion explanation for any neural model.
+
+    Args:
+        score_fn: callable accepting List[str] (already anonymized texts) -> np.ndarray of scores in [0, 1].
+        raw_text: original user message.
+
+    Returns:
+        (base_score, [(word, delta_score), ...]) where delta_score = base_score - score_without_word.
+        Positive delta -> removing the word LOWERS smishing probability (word pushes toward SMISHING).
+        Negative delta -> removing the word RAISES smishing probability (word pushes toward HAM/LEGIT).
+    """
+    cleaned = anonymize_text(raw_text)
+    words = cleaned.split()
+    if not words:
+        return 0.0, []
+
+    batch_texts = [cleaned]
+    for i in range(len(words)):
+        perturbed = words[:i] + words[i + 1 :]
+        batch_texts.append(" ".join(perturbed) if perturbed else "")
+
+    scores = np.asarray(score_fn(batch_texts), dtype=float).ravel()
+    base_score = float(scores[0])
+    deltas = [(words[i], float(base_score - scores[i + 1])) for i in range(len(words))]
+    return base_score, deltas

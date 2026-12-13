@@ -1,0 +1,161 @@
+"""Four smishing detection models + train-only vocabulary + explainability helpers.
+
+Models:
+  1. Logistic Regression (Baseline): TF-IDF (word 1-2 grams, max_features=5000) + L2 LR Pipeline.
+     (Optional `analyzer="char_wb"` with 2-5 char n-grams.)
+  2. MLP (Non-linear, No Word Order): TF-IDF (5000) -> Dense(128, ReLU) -> Dropout(0.5) -> Sigmoid.
+  3. SimpleRNN (Sequential): Token IDs -> Embedding(64) -> Bidirectional(SimpleRNN(64)) -> Sigmoid.
+  4. BI-LSTM (Gated Sequential): Token IDs -> Embedding(64) -> Bidirectional(LSTM(64)) -> Sigmoid.
+
+Explainability:
+  - Logistic Regression: exact per-feature log-odds contribution = tf-idf value * coefficient.
+  - Neural models (MLP, SimpleRNN, BI-LSTM): batched leave-one-word-out occlusion.
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+import re
+from collections import Counter
+from typing import Dict, List, Tuple
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+
+from src.data import anonymize_text
+
+TOKEN_RE = re.compile(r"\b\w+\b")
+PAD_TOKEN = "<PAD>"
+OOV_TOKEN = "<OOV>"
+MAX_FEATURES = 5000
+MAX_SEQ_LEN = 80
+EMBED_DIM = 64
+RNN_UNITS = 64
+
+
+def set_global_seed(seed: int) -> None:
+    """Fix Python, NumPy, and TensorFlow random seeds for reproducibility."""
+    os.environ["PYTHONHASHSEED"] = str(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    import tensorflow as tf
+    tf.keras.utils.set_random_seed(seed)
+
+
+def tokenize_text(text: str) -> List[str]:
+    """Lowercase word tokenization that keeps anonymized placeholder tokens (url, money, num)."""
+    return TOKEN_RE.findall(text.lower())
+
+
+class WordVocab:
+    """Minimal, transparent word-level tokenizer fitted strictly on the TRAIN split."""
+
+    def __init__(self, max_vocab: int = 8000, min_freq: int = 2, max_len: int = MAX_SEQ_LEN):
+        self.max_vocab = max_vocab
+        self.min_freq = min_freq
+        self.max_len = max_len
+        self.word2idx: Dict[str, int] = {PAD_TOKEN: 0, OOV_TOKEN: 1}
+        self.fitted: bool = False
+
+    @property
+    def vocab_size(self) -> int:
+        return len(self.word2idx)
+
+    def fit(self, texts: List[str]) -> "WordVocab":
+        counts: Counter[str] = Counter()
+        for t in texts:
+            counts.update(tokenize_text(t))
+        self.word2idx = {PAD_TOKEN: 0, OOV_TOKEN: 1}
+        for word, freq in counts.most_common():
+            if freq < self.min_freq:
+                break
+            if len(self.word2idx) >= self.max_vocab:
+                break
+            self.word2idx[word] = len(self.word2idx)
+        self.fitted = True
+        return self
+
+    def encode(self, texts: List[str]) -> np.ndarray:
+        if not self.fitted:
+            raise RuntimeError("WordVocab must be fitted on training texts before encoding.")
+        arr = np.zeros((len(texts), self.max_len), dtype=np.int32)
+        oov_idx = self.word2idx[OOV_TOKEN]
+        for i, t in enumerate(texts):
+            toks = tokenize_text(t)[: self.max_len]
+            for j, tok in enumerate(toks):
+                arr[i, j] = self.word2idx.get(tok, oov_idx)
+        return arr
+
+    def save(self, path: str) -> None:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "max_vocab": self.max_vocab,
+                    "min_freq": self.min_freq,
+                    "max_len": self.max_len,
+                    "word2idx": self.word2idx,
+                },
+                f,
+                indent=2,
+            )
+
+    @classmethod
+    def load(cls, path: str) -> "WordVocab":
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        obj = cls(
+            max_vocab=data["max_vocab"],
+            min_freq=data["min_freq"],
+            max_len=data["max_len"],
+        )
+        obj.word2idx = data["word2idx"]
+        obj.fitted = True
+        return obj
+
+
+def build_tfidf_vectorizer(
+    max_features: int = MAX_FEATURES,
+    analyzer: str = "word",
+) -> TfidfVectorizer:
+    """Create TF-IDF vectorizer (to be fitted on TRAIN split only)."""
+    if analyzer == "word":
+        return TfidfVectorizer(
+            lowercase=True,
+            ngram_range=(1, 2),
+            max_features=max_features,
+            min_df=2,
+            sublinear_tf=True,
+            token_pattern=r"(?u)\b\w+\b",
+        )
+    elif analyzer == "char_wb":
+        return TfidfVectorizer(
+            lowercase=True,
+            analyzer="char_wb",
+            ngram_range=(2, 5),
+            max_features=max_features,
+            min_df=3,
+            sublinear_tf=True,
+        )
+    raise ValueError(f"Unsupported analyzer: {analyzer}")
+
+
+def build_lr_pipeline(
+    max_features: int = MAX_FEATURES,
+    analyzer: str = "word",
+    C: float = 3.0,
+    seed: int = 42,
+) -> Pipeline:
+    """L2-regularized Logistic Regression baseline inside a scikit-learn Pipeline."""
+    vec = build_tfidf_vectorizer(max_features=max_features, analyzer=analyzer)
+    clf = LogisticRegression(
+        penalty="l2",
+        C=C,
+        max_iter=1000,
+        random_state=seed,
+    )
+    return Pipeline([("tfidf", vec), ("clf", clf)])
+
+

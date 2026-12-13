@@ -159,3 +159,69 @@ def build_lr_pipeline(
     return Pipeline([("tfidf", vec), ("clf", clf)])
 
 
+def build_mlp_model(input_dim: int, lr: float = 1e-3):
+    """MLP: TF-IDF -> Dense(128, ReLU) -> Dropout(0.5) -> Dense(1, Sigmoid)."""
+    import tensorflow as tf
+    model = tf.keras.Sequential(
+        [
+            tf.keras.layers.Input(shape=(input_dim,), name="tfidf_input"),
+            tf.keras.layers.Dense(128, activation="relu", name="dense_128"),
+            tf.keras.layers.Dropout(0.5, name="dropout_05"),
+            tf.keras.layers.Dense(1, activation="sigmoid", name="output"),
+        ],
+        name="mlp_tfidf",
+    )
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=lr),
+        loss="binary_crossentropy",
+        metrics=[tf.keras.metrics.AUC(curve="PR", name="pr_auc")],
+    )
+    return model
+
+
+def build_simplernn_model(vocab_size: int, max_len: int = MAX_SEQ_LEN, lr: float = 1e-3):
+    """SimpleRNN: Token IDs -> Embedding(64) -> Bidirectional(SimpleRNN(64)) -> Dense(1, Sigmoid)."""
+    import tensorflow as tf
+    model = tf.keras.Sequential(
+        [
+            tf.keras.layers.Input(shape=(max_len,), dtype="int32", name="token_ids"),
+            tf.keras.layers.Embedding(input_dim=vocab_size, output_dim=EMBED_DIM, name="embedding"),
+            tf.keras.layers.Bidirectional(
+                tf.keras.layers.SimpleRNN(RNN_UNITS),
+                name="bi_simplernn",
+            ),
+            tf.keras.layers.Dense(1, activation="sigmoid", name="output"),
+        ],
+        name="bi_simplernn_model",
+    )
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=lr),
+        loss="binary_crossentropy",
+        metrics=[tf.keras.metrics.AUC(curve="PR", name="pr_auc")],
+    )
+    return model
+
+
+def build_bilstm_model(vocab_size: int, max_len: int = MAX_SEQ_LEN, lr: float = 1e-3):
+    """BI-LSTM: Token IDs -> Embedding(64) -> Bidirectional(LSTM(64)) -> Dense(1, Sigmoid)."""
+    import tensorflow as tf
+    model = tf.keras.Sequential(
+        [
+            tf.keras.layers.Input(shape=(max_len,), dtype="int32", name="token_ids"),
+            tf.keras.layers.Embedding(input_dim=vocab_size, output_dim=EMBED_DIM, name="embedding"),
+            tf.keras.layers.Bidirectional(
+                tf.keras.layers.LSTM(RNN_UNITS),
+                name="bi_lstm",
+            ),
+            tf.keras.layers.Dense(1, activation="sigmoid", name="output"),
+        ],
+        name="bi_lstm_model",
+    )
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=lr),
+        loss="binary_crossentropy",
+        metrics=[tf.keras.metrics.AUC(curve="PR", name="pr_auc")],
+    )
+    return model
+
+

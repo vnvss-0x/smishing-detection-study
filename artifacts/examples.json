@@ -1,0 +1,62 @@
+[
+  {
+    "tag": "smishing",
+    "title": "Smishing (clear detection)",
+    "true_label": "smishing",
+    "text": "You are a winner you have been specially selected to receive MONEY cash or a MONEY award. Speak to a live operator to claim call NUM am- NUM pm. Cost NUM p",
+    "scores": {
+      "Logistic Regression": 0.9823,
+      "MLP": 0.9999,
+      "SimpleRNN": 0.9979,
+      "BI-LSTM": 0.9942
+    }
+  },
+  {
+    "tag": "misclassified",
+    "title": "Smishing (misclassified \u2014 false negative)",
+    "true_label": "smishing",
+    "text": "Missed call alert. These numbers called but left no message. NUM",
+    "scores": {
+      "Logistic Regression": 0.1129,
+      "MLP": 0.0045,
+      "SimpleRNN": 0.0056,
+      "BI-LSTM": 0.0021
+    }
+  },
+  {
+    "tag": "ham",
+    "title": "Ham (clear legitimate)",
+    "true_label": "ham",
+    "text": "Tomorrow i am not going office. . . So i can come wherever say. . . Tell me where and when to come..",
+    "scores": {
+      "Logistic Regression": 0.0018,
+      "MLP": 0.0,
+      "SimpleRNN": 0.0001,
+      "BI-LSTM": 0.0002
+    }
+  },
+  {
+    "tag": "disagreement",
+    "title": "Model disagreement (true: smishing)",
+    "true_label": "smishing",
+    "text": "Dorothy@ URL (Bank of Granite issues Strong-Buy) EXPLOSIVE PICK FOR OUR MEMBERS *****UP OVER NUM % *********** Nasdaq Symbol CDGT That is a MONEY per..",
+    "scores": {
+      "Logistic Regression": 0.6024,
+      "MLP": 0.7387,
+      "SimpleRNN": 0.0149,
+      "BI-LSTM": 0.0303
+    }
+  },
+  {
+    "tag": "misclassified",
+    "title": "Ham (misclassified \u2014 false positive)",
+    "true_label": "ham",
+    "text": "staff.science.nus.edu.sg/~phyhcmk/teaching/pc NUM",
+    "scores": {
+      "Logistic Regression": 0.3453,
+      "MLP": 0.5899,
+      "SimpleRNN": 0.0004,
+      "BI-LSTM": 0.0048
+    }
+  }
+]

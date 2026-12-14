@@ -1,46 +1,541 @@
-﻿{
-  "models": {
-    "Naive Bayes": {
-      "precision": 0.6106870229007634,
-      "recall": 0.8,
-      "f1": 0.6926406926406926,
-      "accuracy": 0.858,
-      "brier": 0.10429675770904942,
-      "ece": 0.08882465351314334
+{
+  "seed": 42,
+  "neural_seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "threshold_policy": "Maximize F2-score on validation set (recall weighted 4x precision)",
+  "dataset_stats": {
+    "raw_total": 5971,
+    "raw_ham": 4844,
+    "raw_smishing": 638,
+    "raw_spam_excluded": 489,
+    "binary_before_dedup": 5482,
+    "removed_exact_dupes": 86,
+    "template_label_conflicts": 0,
+    "removed_anonymized_dupes": 124,
+    "remaining_raw_phones": 0,
+    "final_total": 5272,
+    "final_ham": 4826,
+    "final_smishing": 446
+  },
+  "splits": {
+    "train": {
+      "n": 3690,
+      "smishing_rate": 0.08455284552845528
     },
-    "Logistic Regression": {
-      "precision": 0.7473684210526316,
-      "recall": 0.71,
-      "f1": 0.7282051282051282,
-      "accuracy": 0.894,
-      "brier": 0.07091122395699065,
-      "ece": 0.034873858452819526
+    "val": {
+      "n": 791,
+      "smishing_rate": 0.08470290771175727
     },
-    "NB + calibration": {
-      "precision": 0.6944444444444444,
-      "recall": 0.75,
-      "f1": 0.7211538461538461,
-      "accuracy": 0.884,
-      "brier": 0.08595638052667903,
-      "ece": 0.029653893359652114
-    },
-    "LR + char n-grams (extension)": {
-      "precision": 0.776595744680851,
-      "recall": 0.73,
-      "f1": 0.7525773195876289,
-      "accuracy": 0.904,
-      "brier": 0.06394613129927325,
-      "ece": 0.04951379247909188
+    "test": {
+      "n": 791,
+      "smishing_rate": 0.08470290771175727
     }
   },
-  "confusion_matrix_lr": [
-    [
-      376,
-      24
+  "majority_baseline_accuracy": 0.9152970922882427,
+  "summary": {
+    "Logistic Regression": {
+      "threshold": {
+        "mean": 0.18,
+        "std": 0.0
+      },
+      "precision": {
+        "mean": 0.9701492537313433,
+        "std": 0.0
+      },
+      "recall": {
+        "mean": 0.9701492537313433,
+        "std": 0.0
+      },
+      "f1": {
+        "mean": 0.9701492537313433,
+        "std": 0.0
+      },
+      "pr_auc": {
+        "mean": 0.9984852698674895,
+        "std": 0.0
+      },
+      "brier": {
+        "mean": 0.008150210431604058,
+        "std": 0.0
+      },
+      "accuracy": {
+        "mean": 0.9949431099873578,
+        "std": 0.0
+      }
+    },
+    "MLP": {
+      "threshold": {
+        "mean": 0.14600000000000002,
+        "std": 0.022748626332154645
+      },
+      "precision": {
+        "mean": 0.9850746268656716,
+        "std": 0.0
+      },
+      "recall": {
+        "mean": 0.9850746268656716,
+        "std": 0.0
+      },
+      "f1": {
+        "mean": 0.9850746268656716,
+        "std": 0.0
+      },
+      "pr_auc": {
+        "mean": 0.9930813204107876,
+        "std": 0.0003834987911964345
+      },
+      "brier": {
+        "mean": 0.003266969353711788,
+        "std": 0.00011948283505743864
+      },
+      "accuracy": {
+        "mean": 0.9974715549936789,
+        "std": 0.0
+      }
+    },
+    "SimpleRNN": {
+      "threshold": {
+        "mean": 0.378,
+        "std": 0.30167449345279423
+      },
+      "precision": {
+        "mean": 0.9846109446109447,
+        "std": 0.015271351542549287
+      },
+      "recall": {
+        "mean": 0.9343283582089551,
+        "std": 0.013349659567162919
+      },
+      "f1": {
+        "mean": 0.9586556487168483,
+        "std": 0.0041064319450183975
+      },
+      "pr_auc": {
+        "mean": 0.9825006165028295,
+        "std": 0.004972120014920001
+      },
+      "brier": {
+        "mean": 0.0065349225064773656,
+        "std": 0.0007775728975602008
+      },
+      "accuracy": {
+        "mean": 0.9931731984829331,
+        "std": 0.0006924431826866492
+      }
+    },
+    "BI-LSTM": {
+      "threshold": {
+        "mean": 0.29700000000000004,
+        "std": 0.27047643150559353
+      },
+      "precision": {
+        "mean": 0.9938461538461538,
+        "std": 0.01376041832307563
+      },
+      "recall": {
+        "mean": 0.9402985074626866,
+        "std": 0.0
+      },
+      "f1": {
+        "mean": 0.9662937062937063,
+        "std": 0.006567472381467895
+      },
+      "pr_auc": {
+        "mean": 0.9869711058906938,
+        "std": 0.005018666518405281
+      },
+      "brier": {
+        "mean": 0.005629043077897298,
+        "std": 0.0008697148675792204
+      },
+      "accuracy": {
+        "mean": 0.9944374209860936,
+        "std": 0.0011307549823007734
+      }
+    }
+  },
+  "per_seed": {
+    "Logistic Regression": [
+      {
+        "threshold": 0.18,
+        "precision": 0.9701492537313433,
+        "recall": 0.9701492537313433,
+        "f1": 0.9701492537313433,
+        "pr_auc": 0.9984852698674895,
+        "brier": 0.008150210431604058,
+        "accuracy": 0.9949431099873578
+      }
     ],
-    [
-      29,
-      71
+    "MLP": [
+      {
+        "threshold": 0.14,
+        "precision": 0.9850746268656716,
+        "recall": 0.9850746268656716,
+        "f1": 0.9850746268656716,
+        "pr_auc": 0.9933264363736594,
+        "brier": 0.0032159252077953813,
+        "accuracy": 0.9974715549936789,
+        "seed": 42,
+        "epochs": 15,
+        "val_pr_auc": 0.986617836742215
+      },
+      {
+        "threshold": 0.14,
+        "precision": 0.9850746268656716,
+        "recall": 0.9850746268656716,
+        "f1": 0.9850746268656716,
+        "pr_auc": 0.9928901808952035,
+        "brier": 0.0031371536632775776,
+        "accuracy": 0.9974715549936789,
+        "seed": 43,
+        "epochs": 14,
+        "val_pr_auc": 0.9866720709551287
+      },
+      {
+        "threshold": 0.175,
+        "precision": 0.9850746268656716,
+        "recall": 0.9850746268656716,
+        "f1": 0.9850746268656716,
+        "pr_auc": 0.9927994583046804,
+        "brier": 0.0033865987773839816,
+        "accuracy": 0.9974715549936789,
+        "seed": 44,
+        "epochs": 12,
+        "val_pr_auc": 0.9867059482359818
+      },
+      {
+        "threshold": 0.115,
+        "precision": 0.9850746268656716,
+        "recall": 0.9850746268656716,
+        "f1": 0.9850746268656716,
+        "pr_auc": 0.9927557993860993,
+        "brier": 0.0031939959688556357,
+        "accuracy": 0.9974715549936789,
+        "seed": 45,
+        "epochs": 15,
+        "val_pr_auc": 0.9866494300152782
+      },
+      {
+        "threshold": 0.16,
+        "precision": 0.9850746268656716,
+        "recall": 0.9850746268656716,
+        "f1": 0.9850746268656716,
+        "pr_auc": 0.9936347270942952,
+        "brier": 0.0034011731512463617,
+        "accuracy": 0.9974715549936789,
+        "seed": 46,
+        "epochs": 14,
+        "val_pr_auc": 0.9866720709551287
+      }
+    ],
+    "SimpleRNN": [
+      {
+        "threshold": 0.2,
+        "precision": 0.9692307692307692,
+        "recall": 0.9402985074626866,
+        "f1": 0.9545454545454546,
+        "pr_auc": 0.9854154076535153,
+        "brier": 0.007355610694556924,
+        "accuracy": 0.9924146649810367,
+        "seed": 42,
+        "epochs": 7,
+        "val_pr_auc": 0.9817454360053481
+      },
+      {
+        "threshold": 0.235,
+        "precision": 1.0,
+        "recall": 0.9253731343283582,
+        "f1": 0.9612403100775194,
+        "pr_auc": 0.9753500978846722,
+        "brier": 0.0068442304803775535,
+        "accuracy": 0.9936788874841972,
+        "seed": 43,
+        "epochs": 8,
+        "val_pr_auc": 0.9856133769654406
+      },
+      {
+        "threshold": 0.06,
+        "precision": 0.9696969696969697,
+        "recall": 0.9552238805970149,
+        "f1": 0.9624060150375939,
+        "pr_auc": 0.9805911004932847,
+        "brier": 0.006220337480291562,
+        "accuracy": 0.9936788874841972,
+        "seed": 44,
+        "epochs": 9,
+        "val_pr_auc": 0.9830291914741427
+      },
+      {
+        "threshold": 0.64,
+        "precision": 0.9841269841269841,
+        "recall": 0.9253731343283582,
+        "f1": 0.9538461538461539,
+        "pr_auc": 0.9826806852406366,
+        "brier": 0.006907558697177358,
+        "accuracy": 0.9924146649810367,
+        "seed": 45,
+        "epochs": 7,
+        "val_pr_auc": 0.985378917200893
+      },
+      {
+        "threshold": 0.755,
+        "precision": 1.0,
+        "recall": 0.9253731343283582,
+        "f1": 0.9612403100775194,
+        "pr_auc": 0.9884657912420386,
+        "brier": 0.0053468751799834275,
+        "accuracy": 0.9936788874841972,
+        "seed": 46,
+        "epochs": 12,
+        "val_pr_auc": 0.9868571580599678
+      }
+    ],
+    "BI-LSTM": [
+      {
+        "threshold": 0.155,
+        "precision": 1.0,
+        "recall": 0.9402985074626866,
+        "f1": 0.9692307692307692,
+        "pr_auc": 0.9800025206022079,
+        "brier": 0.005856569766441891,
+        "accuracy": 0.9949431099873578,
+        "seed": 42,
+        "epochs": 9,
+        "val_pr_auc": 0.9865344808802704
+      },
+      {
+        "threshold": 0.175,
+        "precision": 1.0,
+        "recall": 0.9402985074626866,
+        "f1": 0.9692307692307692,
+        "pr_auc": 0.9915231534634523,
+        "brier": 0.004923692005807402,
+        "accuracy": 0.9949431099873578,
+        "seed": 43,
+        "epochs": 8,
+        "val_pr_auc": 0.9863687475559304
+      },
+      {
+        "threshold": 0.2,
+        "precision": 1.0,
+        "recall": 0.9402985074626866,
+        "f1": 0.9692307692307692,
+        "pr_auc": 0.9872053276908881,
+        "brier": 0.0053791503848172805,
+        "accuracy": 0.9949431099873578,
+        "seed": 44,
+        "epochs": 8,
+        "val_pr_auc": 0.9867666742429984
+      },
+      {
+        "threshold": 0.175,
+        "precision": 1.0,
+        "recall": 0.9402985074626866,
+        "f1": 0.9692307692307692,
+        "pr_auc": 0.9918720948968804,
+        "brier": 0.0049562978238200965,
+        "accuracy": 0.9949431099873578,
+        "seed": 45,
+        "epochs": 7,
+        "val_pr_auc": 0.9866375743881872
+      },
+      {
+        "threshold": 0.78,
+        "precision": 0.9692307692307692,
+        "recall": 0.9402985074626866,
+        "f1": 0.9545454545454546,
+        "pr_auc": 0.9842524328000406,
+        "brier": 0.0070295054085998225,
+        "accuracy": 0.9924146649810367,
+        "seed": 46,
+        "epochs": 9,
+        "val_pr_auc": 0.9864830775698972
+      }
     ]
-  ]
+  },
+  "optional_lr_char_wb": {
+    "threshold": 0.275,
+    "precision": 0.9692307692307692,
+    "recall": 0.9402985074626866,
+    "f1": 0.9545454545454546,
+    "pr_auc": 0.9915153672575223,
+    "brier": 0.010080028690105327,
+    "accuracy": 0.9924146649810367
+  },
+  "confusion_matrices_representative": {
+    "Logistic Regression": [
+      [
+        722,
+        2
+      ],
+      [
+        2,
+        65
+      ]
+    ],
+    "MLP": [
+      [
+        723,
+        1
+      ],
+      [
+        1,
+        66
+      ]
+    ],
+    "SimpleRNN": [
+      [
+        724,
+        0
+      ],
+      [
+        5,
+        62
+      ]
+    ],
+    "BI-LSTM": [
+      [
+        724,
+        0
+      ],
+      [
+        4,
+        63
+      ]
+    ]
+  },
+  "thresholds_representative": {
+    "Logistic Regression": 0.18,
+    "MLP": 0.175,
+    "SimpleRNN": 0.755,
+    "BI-LSTM": 0.2
+  },
+  "spam_probe": {
+    "n_spam_messages": 489,
+    "lr_flagged_as_smishing_rate": 0.8875255623721882,
+    "lr_mean_score": 0.6360885360952927
+  },
+  "word_order_experiment": {
+    "n_samples": 100,
+    "summary": {
+      "MLP": {
+        "reverse_mean_abs_shift": 0.037705518305301666,
+        "reverse_max_abs_shift": 0.4627564251422882,
+        "shuffle_mean_abs_shift": 0.03910044953227043,
+        "shuffle_max_abs_shift": 0.4773750901222229
+      },
+      "SimpleRNN": {
+        "reverse_mean_abs_shift": 0.00844213180243969,
+        "reverse_max_abs_shift": 0.2852703332901001,
+        "shuffle_mean_abs_shift": 0.010543448850512505,
+        "shuffle_max_abs_shift": 0.520847737789154
+      },
+      "BI-LSTM": {
+        "reverse_mean_abs_shift": 0.020260822027921677,
+        "reverse_max_abs_shift": 0.2905226945877075,
+        "shuffle_mean_abs_shift": 0.010324051603674889,
+        "shuffle_max_abs_shift": 0.16716700792312622
+      }
+    },
+    "examples": [
+      {
+        "label": "smishing",
+        "original": "Dear Sir Your Bank card has been blocked because you did not updated yet, If you want to update your ATM card please contact NUM NUM",
+        "reversed": "NUM NUM contact please card ATM your update to want you If yet, updated not did you because blocked been has card Bank Your Sir Dear",
+        "shuffled": "If card want you contact you because NUM has updated NUM blocked been please Dear did Your ATM yet, to not Sir update Bank your card",
+        "scores": {
+          "MLP": {
+            "orig": 0.9109,
+            "rev": 0.5308,
+            "shuf": 0.5176
+          },
+          "SimpleRNN": {
+            "orig": 0.8432,
+            "rev": 0.9948,
+            "shuf": 0.9963
+          },
+          "BI-LSTM": {
+            "orig": 0.9793,
+            "rev": 0.8916,
+            "shuf": 0.8121
+          }
+        }
+      },
+      {
+        "label": "smishing",
+        "original": "Good Luck! Draw takes place NUM th Feb NUM . Good Luck! For removal send STOP to NUM customer services NUM",
+        "reversed": "NUM services customer NUM to STOP send removal For Luck! Good . NUM Feb th NUM place takes Draw Luck! Good",
+        "shuffled": "Draw place For takes NUM . Feb services NUM th Good STOP NUM to Good Luck! send customer NUM Luck! removal",
+        "scores": {
+          "MLP": {
+            "orig": 0.8027,
+            "rev": 0.3873,
+            "shuf": 0.3826
+          },
+          "SimpleRNN": {
+            "orig": 0.9923,
+            "rev": 0.9923,
+            "shuf": 0.9939
+          },
+          "BI-LSTM": {
+            "orig": 0.9892,
+            "rev": 0.843,
+            "shuf": 0.8415
+          }
+        }
+      },
+      {
+        "label": "smishing",
+        "original": "You have an important customer service announcement. Calnumber NUM now!",
+        "reversed": "now! NUM Calnumber announcement. service customer important an have You",
+        "shuffled": "NUM service customer an now! have You Calnumber announcement. important",
+        "scores": {
+          "MLP": {
+            "orig": 0.9828,
+            "rev": 0.8815,
+            "shuf": 0.6708
+          },
+          "SimpleRNN": {
+            "orig": 0.9846,
+            "rev": 0.8749,
+            "shuf": 0.876
+          },
+          "BI-LSTM": {
+            "orig": 0.9457,
+            "rev": 0.8896,
+            "shuf": 0.8154
+          }
+        }
+      },
+      {
+        "label": "smishing",
+        "original": "Your K.Y.C has been updated successfully, you will get NUM cashback in your wallet, To get cashback click here Link URL",
+        "reversed": "URL Link here click cashback get To wallet, your in cashback NUM get will you successfully, updated been has K.Y.C Your",
+        "shuffled": "Your here successfully, get will NUM cashback click To wallet, get updated your been cashback K.Y.C has you in Link URL",
+        "scores": {
+          "MLP": {
+            "orig": 0.6744,
+            "rev": 0.6246,
+            "shuf": 0.7429
+          },
+          "SimpleRNN": {
+            "orig": 0.9824,
+            "rev": 0.9592,
+            "shuf": 0.9849
+          },
+          "BI-LSTM": {
+            "orig": 0.9689,
+            "rev": 0.6784,
+            "shuf": 0.8499
+          }
+        }
+      }
+    ]
+  },
+  "runtime_seconds": 593.2
 }

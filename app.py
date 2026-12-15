@@ -298,3 +298,282 @@ except FileNotFoundError as exc:
 
 EXAMPLES = art["examples"]
 THRESHOLDS = art["thresholds"]
+
+# Session state initialization
+if "text" not in st.session_state:
+    st.session_state.text = EXAMPLES[0]["text"]
+if "active_model" not in st.session_state:
+    st.session_state.active_model = MODEL_NAMES[0]
+if "threshold_slider" not in st.session_state:
+    st.session_state.threshold_slider = float(THRESHOLDS[MODEL_NAMES[0]])
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Sidebar
+# ──────────────────────────────────────────────────────────────────────────────
+with st.sidebar:
+    st.markdown("## ⚙️ Model & Threshold")
+    selected_model = st.selectbox(
+        "Model selector",
+        options=MODEL_NAMES,
+        index=MODEL_NAMES.index(st.session_state.active_model),
+        help="Switch between all 4 models trained on real Mendeley SMS data.",
+    )
+    if selected_model != st.session_state.active_model:
+        st.session_state.active_model = selected_model
+        # Initialize live threshold slider to the newly selected model's validation-tuned threshold
+        st.session_state.threshold_slider = float(THRESHOLDS[selected_model])
+        st.session_state.result = None
+        st.rerun()
+
+    val_th = float(THRESHOLDS[selected_model])
+    st.caption(f"Validation F2-tuned threshold: **`{val_th:.3f}`**")
+
+    threshold = st.slider(
+        "Live decision threshold",
+        min_value=0.0,
+        max_value=1.0,
+        step=0.01,
+        key="threshold_slider",
+        help="Score ≥ threshold → SMISHING. Move the slider to observe the verdict change live.",
+    )
+
+    st.markdown("---")
+    st.markdown("### 📩 Real Test Examples")
+    st.caption("Selected strictly from the held-out real test split:")
+    for idx, ex in enumerate(EXAMPLES):
+        badge = "🎣" if ex["true_label"] == "smishing" else "✅"
+        if ex["tag"] == "misclassified":
+            badge = "⚠️"
+        elif ex["tag"] == "disagreement":
+            badge = "🔀"
+        if st.button(f"{badge} {ex['title']}", key=f"ex_btn_{idx}"):
+            st.session_state.text = ex["text"]
+            st.session_state.result = None
+            st.rerun()
+
+    st.markdown("---")
+    st.markdown(f"<div class='notice-bar'>⚠️ {ETHICS_NOTICE}</div>", unsafe_allow_html=True)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Header
+# ──────────────────────────────────────────────────────────────────────────────
+st.markdown(
+    f"""
+<div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">
+  <span style="font-size:2.4rem">🛡️</span>
+  <div>
+    <h1 style="margin:0;font-size:1.95rem">Phish or Legit? — Smishing Detection Study</h1>
+    <p style="margin:0;color:#8b949e;font-size:0.9rem">
+      Logistic Regression · MLP · SimpleRNN · BI-LSTM — <strong>Real SMS Data Only</strong> (Mendeley Dataset_5971)
+    </p>
+  </div>
+</div>
+<div class="notice-bar" style="margin-bottom:20px">⚠️ {ETHICS_NOTICE}</div>
+""",
+    unsafe_allow_html=True,
+)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Main layout
+# ──────────────────────────────────────────────────────────────────────────────
+col_in, col_out = st.columns([1.0, 1.15], gap="large")
+
+with col_in:
+    st.markdown("### ✉️ Message Input")
+    st.caption(f"Active model: **{selected_model}** — {MODEL_DESC[selected_model]}")
+    text_input = st.text_area(
+        "SMS message",
+        value=st.session_state.text,
+        height=160,
+        label_visibility="collapsed",
+        placeholder="Paste an SMS message to inspect...",
+    )
+    st.session_state.text = text_input
+
+    classify_clicked = st.button("🔍 Classify", type="primary", use_container_width=True)
+    if classify_clicked:
+        try:
+            with st.spinner(f"Scoring and explaining with {selected_model}..."):
+                st.session_state.result = run_prediction_and_explain(art, selected_model, text_input)
+        except ValueError as err:
+            st.error(str(err))
+            st.session_state.result = None
+
+    with st.expander("View anonymized model input", expanded=False):
+        st.code(anonymize_text(text_input), language=None)
+        st.caption("URLs → `URL`, currency/amounts → `MONEY`, numbers/phones → `NUM`.")
+
+    # Quick cross-model comparison for the selected real example if it matches
+    matching = [ex for ex in EXAMPLES if ex["text"] == text_input.strip()]
+    if matching:
+        ex_m = matching[0]
+        st.markdown("#### Ground-truth & all-model scores (test sample)")
+        st.caption(f"True label: **`{ex_m['true_label']}`** ({ex_m['title']})")
+        score_rows = [
+            {
+                "Model": m,
+                "Score": f"{ex_m['scores'][m]:.4f}",
+                "Val Th": f"{THRESHOLDS[m]:.3f}",
+                "Pred": "smishing" if ex_m["scores"][m] >= THRESHOLDS[m] else "ham",
+            }
+            for m in MODEL_NAMES
+        ]
+        st.dataframe(pd.DataFrame(score_rows), hide_index=True, use_container_width=True)
+
+with col_out:
+    result = st.session_state.result
+    if result is not None and result["model_name"] == selected_model:
+        score = result["score"]
+        label = "smishing" if score >= threshold else "ham"
+        pct = max(0, min(100, int(round(score * 100))))
+        verdict_cls = "verdict-phish" if label == "smishing" else "verdict-legit"
+        meter_cls = "meter-fill-phish" if label == "smishing" else "meter-fill-legit"
+        verdict_text = "⚠️ SMISHING (PHISHING SMS)" if label == "smishing" else "✅ HAM (LEGITIMATE SMS)"
+        verdict_color = "#f85149" if label == "smishing" else "#3fb950"
+
+        st.markdown(
+            f"""
+<div class="{verdict_cls}">
+  <div class="verdict-label" style="color:{verdict_color}">{verdict_text}</div>
+  <div class="verdict-score">
+    probability = <strong>{score:.4f}</strong> &nbsp;|&nbsp;
+    threshold = <strong>{threshold:.2f}</strong> &nbsp;|&nbsp;
+    model = <strong>{selected_model}</strong>
+  </div>
+</div>
+<div style="margin:12px 0 10px">
+  <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#8b949e;margin-bottom:3px">
+    <span>Ham (0.0)</span><span>Threshold ({threshold:.2f})</span><span>Smishing (1.0)</span>
+  </div>
+  <div class="meter-wrap"><div class="{meter_cls}" style="width:{pct}%"></div></div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        tab_exp, tab_hi, tab_pr = st.tabs(
+            ["📊 Explainability", "🔆 Highlighted Text", "📈 Validation PR / Threshold"]
+        )
+
+        with tab_exp:
+            st.caption(f"Method: **{result['method']}**")
+            items = list(result["feat_contribs"].items())
+            pos_items = [(k, v) for k, v in items if v > 0][:8]
+            neg_items = [(k, v) for k, v in items if v < 0][:8]
+            unit_lbl = "log-odds" if selected_model == "Logistic Regression" else "Δ score"
+
+            fc1, fc2 = st.columns(2)
+            with fc1:
+                st.markdown("<p style='color:#f85149;font-weight:600'>🔴 Pushes toward SMISHING</p>", unsafe_allow_html=True)
+                if pos_items:
+                    st.markdown(
+                        " ".join(f"<span class='pill pill-phish'>{html.escape(k)} {v:+.3f}</span>" for k, v in pos_items),
+                        unsafe_allow_html=True,
+                    )
+                    st.dataframe(
+                        pd.DataFrame({"token / feature": [k for k, _ in pos_items], unit_lbl: [round(v, 4) for _, v in pos_items]}),
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+                else:
+                    st.caption("No strong smishing-pushing words.")
+
+            with fc2:
+                st.markdown("<p style='color:#3fb950;font-weight:600'>🟢 Pushes toward HAM</p>", unsafe_allow_html=True)
+                if neg_items:
+                    st.markdown(
+                        " ".join(f"<span class='pill pill-legit'>{html.escape(k)} {v:+.3f}</span>" for k, v in neg_items),
+                        unsafe_allow_html=True,
+                    )
+                    st.dataframe(
+                        pd.DataFrame({"token / feature": [k for k, _ in neg_items], unit_lbl: [round(v, 4) for _, v in neg_items]}),
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+                else:
+                    st.caption("No strong ham-pushing words.")
+
+        with tab_hi:
+            st.markdown(render_highlighted_tokens(result["word_scores"]), unsafe_allow_html=True)
+            st.caption("🔴 Red = pushes toward smishing/phishing · 🟢 Green = pushes toward ham/legit. Hover a word for its exact attribution.")
+
+        with tab_pr:
+            import matplotlib
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+
+            prec, rec, thr = art["pr_curves"][selected_model]
+            thr_ext = np.append(thr, 1.0)
+            fig, ax = plt.subplots(figsize=(5.8, 3.6), facecolor="#161b22")
+            ax.set_facecolor("#0d1117")
+            ax.tick_params(colors="#8b949e")
+            for sp in ax.spines.values():
+                sp.set_edgecolor("#30363d")
+            ax.plot(thr_ext, prec, color="#388bfd", lw=2, label="Precision")
+            ax.plot(thr_ext, rec, color="#3fb950", lw=2, label="Recall")
+            ax.axvline(threshold, color="#d29922", ls="--", lw=1.6, label=f"Live threshold={threshold:.2f}")
+            ax.axvline(val_th, color="#f85149", ls=":", lw=1.3, label=f"Val F2-tuned={val_th:.3f}")
+            ax.set_xlabel("Decision Threshold", color="#8b949e")
+            ax.set_ylabel("Score (Validation Set)", color="#8b949e")
+            ax.set_title(f"Precision / Recall vs. Threshold — {selected_model}", color="#e6edf3", fontsize=10)
+            ax.set_xlim(0, 1)
+            ax.set_ylim(0, 1.03)
+            ax.legend(fontsize=8, facecolor="#21262d", labelcolor="#c9d1d9", edgecolor="#30363d")
+            ax.grid(alpha=0.18)
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+            st.caption("Computed strictly on the validation set (never test).")
+    else:
+        st.markdown(
+            """
+<div class="card card-blue" style="text-align:center;padding:42px 24px;color:#8b949e">
+  <div style="font-size:2.8rem;margin-bottom:10px">🔍</div>
+  <div style="font-size:1.05rem;font-weight:600;color:#e6edf3">Ready to classify</div>
+  <div style="font-size:0.86rem;margin-top:6px">
+    Pick a real test example from the sidebar or paste an SMS on the left, then click <strong style="color:#388bfd">Classify</strong>.
+  </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Study results expander
+# ──────────────────────────────────────────────────────────────────────────────
+if art["metrics"] is not None:
+    st.markdown("---")
+    with st.expander("📊 Study Benchmark: 4-Model Test Results & Word-Order Experiment", expanded=False):
+        m_data = art["metrics"]
+        summary_rows = []
+        for m_name in MODEL_NAMES:
+            s = m_data["summary"][m_name]
+            is_lr = m_name == "Logistic Regression"
+            def _fmt(key, dec=3):
+                mu = s[key]["mean"]
+                sd = s[key]["std"]
+                return f"{mu:.{dec}f}" if is_lr else f"{mu:.{dec}f} ± {sd:.{dec}f}"
+            summary_rows.append({
+                "Model": m_name,
+                "Val Th": f"{s['threshold']['mean']:.3f}",
+                "Precision": _fmt("precision"),
+                "Recall": _fmt("recall"),
+                "F1-score": _fmt("f1"),
+                "PR-AUC": _fmt("pr_auc"),
+                "Brier Score": _fmt("brier", dec=4),
+            })
+        st.dataframe(pd.DataFrame(summary_rows), hide_index=True, use_container_width=True)
+        st.caption(
+            f"Neural models reported as mean ± std across {len(m_data['neural_seeds'])} random seeds. "
+            f"Threshold policy: {m_data['threshold_policy']}. "
+            f"Majority baseline accuracy (always ham): {m_data['majority_baseline_accuracy']:.2%}."
+        )
+        wo_img = os.path.join(RESULTS_DIR, "word_order_experiment.png")
+        comp_img = os.path.join(RESULTS_DIR, "model_comparison.png")
+        c1, c2 = st.columns(2)
+        if os.path.exists(comp_img):
+            c1.image(comp_img, caption="4-Model Test Comparison (mean ± std)")
+        if os.path.exists(wo_img):
+            c2.image(wo_img, caption="Does word order matter? (MLP vs. SimpleRNN vs. BI-LSTM)")

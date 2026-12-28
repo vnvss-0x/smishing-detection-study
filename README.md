@@ -65,6 +65,3 @@ Launch the interactive Streamlit app:
 streamlit run app.py
 ```
 
-## Notes
-
-- This project is intended as a human-in-the-loop educational study and should not be used to block messages automatically.
